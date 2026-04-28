@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<meta name="theme-color" content="#0c2340"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Paco Gourmet"/>
+<title>Paco Gourmet</title>
+<link rel="manifest" href="manifest.json"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body,#root{min-height:100%;font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;background:#f0f5fa;color:#1c1917}
+button{font:inherit;cursor:pointer}
+input{font:inherit}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<script type="text/babel">
+const { useState, useMemo, useRef, useEffect } = React;
+
+// ── DATOS ────────────────────────────────────────────────────────────────
+
+
+const DAYS = ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
+const MEAL_KEYS = ["desayuno","almuerzo","comida","merienda","cena"];
+const mealLabels = [
+  {key:"desayuno",label:"Desayuno",tone:"amber",emoji:"☕"},
+  {key:"almuerzo",label:"Almuerzo",tone:"stone",emoji:"🌤️"},
+  {key:"comida",  label:"Comida",  tone:"teal", emoji:"🍽️"},
+  {key:"merienda",label:"Merienda",tone:"orange",emoji:"🌅"},
+  {key:"cena",    label:"Cena",    tone:"indigo",emoji:"🌙"},
+];
+const toneStyles = {
+  amber: {bg:"#fef3c7",color:"#b45309"},
+  stone: {bg:"#f5f5f4",color:"#57534e"},
+  teal:  {bg:"#ccfbf1",color:"#0f766e"},
+  orange:{bg:"#ffedd5",color:"#c2410c"},
+  indigo:{bg:"#e0e7ff",color:"#4338ca"},
+};
+const sectionHeaderColor = {
+  emerald:{bg:"#ecfdf5",color:"#065f46"},
+  blue:   {bg:"#f0f9ff",color:"#075985"},
+  amber:  {bg:"#fffbeb",color:"#92400e"},
+  orange: {bg:"#fff7ed",color:"#9a3412"},
+};
+const statusColor = {
+  yes: {bg:"#ecfdf5",border:"#86efac",color:"#064e3b"},
+  no:  {bg:"#fef2f2",border:"#fca5a5",color:"#7f1d1d"},
+  care:{bg:"#fffbeb",border:"#fcd34d",color:"#78350f"},
+};
+
+function todayName(){return DAYS[(new Date().getDay()+6)%7];}
+const m=(dish,time,prep)=>({dish,time,prep});
+const day=(desayuno,almuerzo,comida,merienda,cena)=>({desayuno,almuerzo,comida,merienda,cena});
+
+const ALTS = {
+  desayuno:[
+    m("Tostada de aceite y tomate","4 min","Pan blanco tostado. Tomate maduro rallado sin piel. Aceite de oliva virgen extra generoso."),
+    m("Yogur con plátano maduro","3 min","Yogur natural en bol. Medio plátano maduro chafado con tenedor. Miel si quiere."),
+    m("Tostada con aguacate","5 min","Pan blanco tostado. Medio aguacate chafado con tenedor y untado. Chorro generoso de aceite de oliva."),
+    m("Huevo al plato con tomate","10 min","Horno 180°. Tomate rallado sin piel en molde. Huevo encima. Aceite de oliva. 8-10 min. Pan blanco tostado."),
+  ],
+  almuerzo:[
+    m("Bonito del Norte","2 min","2-3 lomos del tarro de cristal, escurridos sobre papel de cocina. Omega 3."),
+    m("Puerros cocidos con aceite","3 min","Puerros cocidos de tarro de cristal. Escurrir y aclarar si tienen sal. Aceite de oliva por encima."),
+    m("Queso fresco con miel","2 min","Rodajas de Burgos en platito. Hilo de miel encima. Sin sal."),
+    m("Yogur natural","1 min","Cremoso, sin azúcar. Canela si quiere. Probióticos."),
+    m("Pera madura pelada","1 min","Bien madura. Pelar, cortar en trozos. Masticar despacio."),
+  ],
+  comida:[
+    m("Merluza en salsa verde","25 min","Aceite de oliva en cazuela baja. 2 ajos laminados, dorar suave 2 min. Cucharadita de harina, remover. Medio vaso de caldo de pescado poco a poco. Colocar merluza y perejil. 12-15 min a fuego suave."),
+    m("Ensalada templada de patata y bonito","20 min","Patata pelada cocida en rodajas. Tomate pelado sin semillas. Bonito escurrido y huevo cocido. Aceite de oliva."),
+    m("Bonito con tomate casero","25 min","Tomate pelado triturado con aceite de oliva a fuego suave 10 min. Añadir bonito fresco en tacos y cocinar 5-6 min, sin dejarlo seco."),
+    m("Albóndigas de pavo al horno","40 min","400 g pavo picado, 1 huevo y pan rallado. Bolitas. Horno 180° 20 min. Salsa de tomate pelado triturado con aceite. Cocer 10 min más."),
+    m("Pollo guisado con zanahoria","45 min","Pechuga sin piel en trozos. Dorar en aceite 4-5 min. Añadir zanahoria y puerro. 1 vaso de caldo sin sal. Tapar 35-40 min."),
+  ],
+  merienda:[
+    m("Manzana asada","5 min","Pelar, cortar en cuartos, quitar corazón. Plato de micro con canela. 3-4 min."),
+    m("Compota de pera","5 min","Pera pelada en trozos. Cazo con agua y canela. Cocer 10-12 min. Chafar con tenedor. Sin azúcar."),
+    m("Queso fresco con miel","1 min","Rodajas de Burgos. Hilo de miel."),
+    m("Plátano maduro","1 min","Con puntitos marrones. Potasio para el corazón."),
+  ],
+  cena:[
+    m("Tortilla francesa jugosa","8 min","Batir 1-2 huevos. Sartén con aceite de oliva a fuego suave. Cuajar sin dejarla seca. Pan blanco tostado si le apetece."),
+    m("Arroz caldoso suave","20 min","Caldo casero sin sal. Añadir arroz y cocer hasta que quede blandito y caldoso. Aceite de oliva al servir."),
+    m("Patata cocida con pescado","20 min","Patata pelada en trozos. Cocer hasta tierna. Añadir pescado blanco desmigado 4-5 min. Aceite de oliva al final."),
+    m("Calabacín pochado con huevo","15 min","Calabacín pelado en rodajas finas. Pochar con aceite hasta muy blando. Añadir huevo batido y dejar jugoso."),
+  ],
+};
+
+const MENU = {
+  1:{
+    Lunes:day(m("Tostada con aguacate y aceite","5 min","Pan blanco tostado. Medio aguacate chafado con tenedor y untado. Chorro generoso de aceite de oliva."),m("Bonito del Norte","2 min","Abrir tarro de cristal. 2-3 lomos escurridos sobre papel de cocina. Masticar despacio."),m("Albóndigas de pavo en salsa casera","40 min","Mezclar 400 g pavo picado, 1 huevo batido y pan rallado. Hacer bolitas. Horno 180° 20 min. Salsa de zanahoria y tomate pelado triturada. Cocer 10 min más."),m("Manzana asada","5 min","Pelar 1 manzana, cortar en cuartos, quitar corazón. Microondas con canela 3-4 min."),m("Tortilla francesa jugosa","8 min","Batir 1-2 huevos. Sartén con aceite de oliva a fuego suave. Cuajar sin dejarla seca. Pan blanco tostado si le apetece.")),
+    Martes:day(m("Revuelto de claras y pavo","8 min","Separar 2 claras y 1 yema, batir. Pavo en trocitos. Sartén con aceite suave: pavo 1 min, añadir huevo, remover hasta jugoso."),m("Pera madura pelada","1 min","Pera bien madura, pelar entera. Cortar en trozos. Sin piel."),m("Merluza en salsa verde","25 min","Aceite en cazuela baja. 2 ajos laminados, dorar suave. Harina, caldo de pescado poco a poco. Merluza y perejil 12-15 min."),m("Yogur cremoso","1 min","Yogur natural sin azúcar. Canela si quiere."),m("Patata cocida con aceite y pavo","20 min","Patata pelada en trozos. Cocer hasta tierna. Añadir pavo desmenuzado cocinado. Aceite de oliva al servir.")),
+    Miércoles:day(m("Tostada con queso y tomate","5 min","Pan blanco tostado. Queso Burgos. Tomate rallado sin piel. Aceite de oliva."),m("Queso fresco con miel","2 min","Rodajas de Burgos. Hilo de miel. Sin sal."),m("Pollo guisado con zanahoria","45 min","Pechuga sin piel en trozos. Dorar suave con aceite. Añadir zanahoria, puerro y caldo sin sal. Tapar 35-40 min hasta que quede tierno."),m("Pera cocida","10 min","Pelar 1 pera. Cocer con agua y canela 10-12 min. Chafar con tenedor."),m("Arroz caldoso de pollo","20 min","Caldo casero sin sal. Añadir arroz y un poco de pollo desmenuzado. Cocer hasta blandito y caldoso.")),
+    Jueves:day(m("Huevo pasado por agua","6 min","Agua hirviendo. Huevo 5-6 min. Huevera, romper arriba. Mojar tiritas de pan blanco tostado con aceite."),m("Bonito del Norte","2 min","2 lomos del tarro, escurrir bien."),m("Bacalao fresco con patatas","25 min","Horno 190°. Patatas finas con aceite 10 min. Colocar bacalao encima. 12-15 min más."),m("Manzana rallada","2 min","Pelar y rallar grueso. Comer enseguida."),m("Calabacín pochado con huevo","15 min","Calabacín pelado en rodajas finas. Pochar con aceite hasta muy blando. Añadir huevo batido y dejar jugoso.")),
+    Viernes:day(m("Tostada de aceite y tomate","4 min","Pan blanco tostado. Tomate maduro rallado sin piel. Aceite virgen extra generoso."),m("Yogur natural con miel","1 min","Yogur cremoso. Chorrito de miel."),m("Bonito con tomate y patata","30 min","Tomate pelado triturado con aceite a fuego suave 10 min. Añadir bonito fresco en tacos 5-6 min. Servir con patata cocida sin piel."),m("Plátano maduro","1 min","Con puntitos. Potasio para el corazón."),m("Tortilla de patata cocida","20 min","Patata pelada hervida 15 min. Mezclar con huevo batido. Cuajar en sartén con aceite suave, dejándola jugosa.")),
+    Sábado:day(m("Tostada con queso y miel","4 min","Pan blanco tostado. Queso Burgos fresco. Hilo de miel."),m("Melocotón pelado","1 min","Muy maduro. Pelar y cortar en gajos."),m("Pollo asado al limón","45 min","Horno 190°. Muslos sin piel sobre patatas finas. Aceite y limón. 40-45 min hasta dorado."),m("Queso fresco","1 min","Rodajas de Burgos."),m("Fideos finos con pollo","15 min","Caldo casero desgrasado. Fideos finos 4-5 min. Añadir pollo desmenuzado. Aceite al servir.")),
+    Domingo:day(m("Huevo al plato","10 min","Horno 180°. Tomate rallado sin piel en molde. Aceite. Huevo encima 8-10 min. Pan blanco tostado."),m("Manzana asada","5 min","Pelar, cortar en cuartos, micro 3-4 min con canela."),m("Paella de marisco suave","50 min","Sofreír tomate rallado en aceite. Arroz y caldo de pescado. A los 10 min, gambas y gallo. Reposar 5 min."),m("Pera madura pelada","1 min","Sin piel."),m("Revuelto de gambas","10 min","Gambitas salteadas con aceite 2-3 min. Añadir huevo batido y remover suave hasta que quede jugoso.")),
+  },
+  2:{
+    Lunes:day(m("Tostada de aceite y tomate","4 min","Pan blanco tostado. Tomate rallado sin piel. Aceite de oliva virgen extra."),m("Bonito del Norte","2 min","Lomos escurridos del tarro."),m("Raya con patata y huevo","35 min","Cocer patata pelada en rodajas hasta tierna. Cocer la raya aparte 8-10 min. Servir con huevo cocido y aceite de oliva."),m("Yogur natural","1 min","Canela si quiere."),m("Sopa de ajo suave","18 min","Aceite de oliva y 1 ajo laminado a fuego muy suave. Añadir pan blanco en láminas y caldo casero sin sal. Cocer 10 min. Huevo batido al final si quiere.")),
+    Martes:day(m("Tostada con queso y tomate","5 min","Pan blanco. Queso Burgos. Tomate rallado sin piel. Aceite."),m("Mandarina sin pieles","3 min","Pelar muy bien. Quitar la mayor parte de piel blanca y comer despacio. Si da acidez, cambiar por pera."),m("Pollo guisado con zanahoria","45 min","Pollo sin piel, zanahoria, patata y un poco de puerro muy pochado. Caldo casero sin sal. Tapar a fuego suave 35-40 min."),m("Compota de manzana","5 min","Manzana pelada cocida con agua y canela. Chafar."),m("Puerros con bonito y huevo","8 min","Puerros cocidos de tarro, bien escurridos. Añadir bonito escurrido y huevo cocido. Aceite de oliva.")),
+    Miércoles:day(m("Huevo revuelto con pavo","8 min","1 huevo y 1 clara batidos. Pavo en trocitos bajo en sal. Cuajar jugoso con aceite."),m("Plátano maduro","1 min","Potasio."),m("Bacalao al pil-pil suave","30 min","Aceite de oliva con ajo suave. Bacalao fresco o bien desalado a fuego muy bajo 20-25 min, moviendo la cazuela. Sin picante."),m("Queso fresco con miel","2 min","Rodajas de Burgos. Miel."),m("Tortilla francesa con tomate pelado","10 min","Tortilla francesa jugosa. Acompañar con tomate pelado picado, sin semillas, y aceite de oliva.")),
+    Jueves:day(m("Tostada con aguacate","5 min","Pan blanco, aguacate chafado y aceite de oliva."),m("Manzana rallada pelada","2 min","Pelar y rallar grueso."),m("Albóndigas de pavo en salsa de zanahoria","40 min","Pavo picado, huevo y pan rallado. Horno 20 min. Salsa de zanahoria triturada. Cocer 10 min más."),m("Yogur con miel","1 min","Cremoso."),m("Fideos finos con pescado","15 min","Caldo casero de pescado sin sal. Fideos finos 4-5 min. Añadir pescado blanco desmigado y aceite al servir.")),
+    Viernes:day(m("Yogur con plátano y miel","3 min","Yogur cremoso. Medio plátano maduro chafado. Hilo de miel si le apetece."),m("Pera cocida","10 min","Pelada en agua con canela. Chafar."),m("Gallo con patata panadera","25 min","Patatas peladas finas al horno 15 min con aceite. Gallo encima 8-10 min más. Limón si le apetece."),m("Compota de pera","5 min","Pera pelada cocida con canela. Chafar."),m("Tortilla de calabacín","15 min","Calabacín pelado pochado. 2 huevos batidos. Tapar, vuelta con plato y dejar jugosa.")),
+    Sábado:day(m("Tostada de aceite y tomate","4 min","Pan blanco, tomate rallado sin piel y aceite virgen."),m("Melocotón pelado","1 min","Muy maduro. Sin piel."),m("Merluza en salsa verde","25 min","Ajo suave, harina, caldo, merluza y perejil. Sin guisantes."),m("Queso fresco con miel","2 min","Burgos y miel."),m("Ensaladilla suave de casa","25 min","Patata y zanahoria cocidas en dados pequeños. Huevo cocido y bonito escurrido. Aceite de oliva.")),
+    Domingo:day(m("Revuelto de espárragos","12 min","Puntas tiernas de espárragos con aceite 5 min. Huevo y clara hasta jugoso."),m("Pera madura pelada","1 min","Sin piel."),m("Lubina al horno con patatas","35 min","Patatas peladas finas con aceite 10 min. Lubina encima con aceite y limón 15-18 min más."),m("Yogur natural","1 min","Probióticos."),m("Sopa de arroz con gambas","20 min","Caldo casero de pescado sin sal. Arroz bien cocido hasta blandito. Añadir gambas al final 2-3 min y aceite de oliva.")),
+  },
+  3:{
+    Lunes:day(m("Tostada con aguacate y aceite","5 min","Pan blanco, aguacate chafado y aceite de oliva."),m("Manzana pelada","1 min","Trozos sin piel."),m("Pollo guisado con zanahoria","45 min","Pollo sin piel en trozos, zanahoria, puerro y caldo sin sal. Fuego suave 35-40 min."),m("Pera cocida","10 min","Pelada, cocida con canela y chafada."),m("Sopa de pollo con fideos","15 min","Caldo desgrasado, fideos finos y aceite.")),
+    Martes:day(m("Huevo pasado por agua","6 min","Huevo 5-6 min. Pan blanco en tiritas y aceite."),m("Yogur natural","1 min","Probióticos."),m("Marmitako suave de bonito","35 min","Patata pelada en trozos, tomate pelado y pimiento choricero suave. Cocer con caldo sin sal. Añadir bonito fresco al final 5 min."),m("Plátano maduro","1 min","Potasio."),m("Porrusalda suave","25 min","Puerro muy pochado, patata y zanahoria. Cocer hasta muy tierno.")),
+    Miércoles:day(m("Huevo pasado por agua","6 min","Huevo 5-6 min. Pan blanco en tiritas y aceite."),m("Bonito del Norte","2 min","Escurrido."),m("Pollo al ajillo suave","40 min","Ajos pochados sin quemar, pollo, patatas y caldo. Tapar 30 min."),m("Compota de manzana","5 min","Pelada, cocida con canela y chafada."),m("Crema de puerros","20 min","Puerros y patata. Pochar, cocer, triturar.")),
+    Jueves:day(m("Revuelto de pavo y claras","8 min","2 claras y 1 yema con pavo. Cuajar jugoso."),m("Pera madura pelada","1 min","Sin piel."),m("Bacalao al horno con tomate","25 min","Tomate rallado pochado, bacalao encima y horno 12-15 min."),m("Queso fresco","1 min","Burgos."),m("Puré de zanahoria","20 min","Zanahorias y media patata. Cocer y triturar. Aceite.")),
+    Viernes:day(m("Tostada de aceite y tomate","4 min","Pan blanco, tomate rallado y aceite virgen."),m("Melocotón maduro pelado","1 min","Sin piel."),m("Albóndigas de pavo en salsa de puerros","45 min","Pavo picado con huevo y pan rallado. Horno 20 min. Salsa de puerros y zanahoria triturada. Cocer 10 min más."),m("Yogur con miel","1 min","Probióticos."),m("Sopa de verduras finas","15 min","Caldo sin sal, zanahoria rallada, puerro fino y fideos. Sin col.")),
+    Sábado:day(m("Tostada con queso y miel","4 min","Pan blanco, Burgos y miel."),m("Manzana asada","5 min","Pelada, micro 3-4 min con canela."),m("Merluza a la vasca","25 min","Ajos suaves, harina, caldo, merluza, almejas y perejil. Sin guisantes."),m("Queso fresco con miel","2 min","Burgos y miel."),m("Tortilla de patata jugosa","20 min","Patata hervida, huevos batidos y sartén suave. Vuelta con plato. Jugosa.")),
+    Domingo:day(m("Huevo al plato con tomate","10 min","Tomate rallado sin piel, aceite y huevo al horno 8-10 min."),m("Pera madura pelada","1 min","Sin piel."),m("Arroz caldoso de pescado","35 min","Tomate, arroz y caldo de pescado. A los 10 min, merluza y gambas. Reposar 5 min."),m("Yogur natural","1 min","Probióticos."),m("Crema de puerros con bacalao","25 min","Crema de puerros con bacalao fresco cocido desmigado encima.")),
+  },
+  4:{
+    Lunes:day(m("Tostada con queso y miel","4 min","Pan blanco tostado. Queso Burgos. Hilo de miel."),m("Pera madura pelada","1 min","Sin piel."),m("Pollo asado con boniato","45 min","Muslos sin piel sobre boniato en rodajas. Aceite y limón. Horno 40-45 min."),m("Manzana rallada pelada","2 min","Rallar grueso."),m("Crema de puerros","20 min","Puerros y patata. Pochar, cocer, triturar. Aceite.")),
+    Martes:day(m("Revuelto de espárragos y pavo","12 min","Espárragos con aceite, pavo y huevo batido hasta jugoso."),m("Yogur natural","1 min","Probióticos."),m("Merluza al horno con cebolla","25 min","Cebolla muy pochada, merluza encima y horno 12-15 min."),m("Compota de pera","5 min","Pelada, cocida con canela y chafada."),m("Crema de calabacín","20 min","Calabacines y puerro. Pochar, cocer, triturar.")),
+    Miércoles:day(m("Huevo pasado por agua","6 min","Huevo 5-6 min, pan blanco en tiritas y aceite."),m("Bonito del Norte","2 min","Escurrido."),m("Raya con patata panadera","30 min","Patatas peladas finas al horno 15 min con aceite. Añadir raya y cocinar 10-12 min. Servir con huevo cocido."),m("Plátano maduro","1 min","Potasio."),m("Sopa de fideos con pollo","15 min","Caldo desgrasado y fideos finos 4-5 min.")),
+    Jueves:day(m("Tostada con aguacate","5 min","Pan blanco, aguacate chafado y aceite generoso."),m("Manzana cocida pelada","5 min","Micro 3-4 min."),m("Pavo en salsa de zanahoria","45 min","Pavo en trozos, zanahoria, puerro y caldo sin sal. Fuego suave 35-40 min. Triturar parte de la salsa."),m("Queso fresco","1 min","Burgos."),m("Crema de calabaza","20 min","Calabaza, zanahoria y media patata. Cocer y triturar.")),
+    Viernes:day(m("Yogur con plátano y miel","3 min","Yogur cremoso. Medio plátano maduro chafado. Hilo de miel si le apetece."),m("Pera madura pelada","1 min","Sin piel."),m("Bacalao a la vizcaína suave","35 min","Cebolla muy pochada, pimiento choricero, caldo y bacalao. Tapar 12-15 min. Sin picante."),m("Yogur con miel","1 min","Probióticos."),m("Crema de puerros","20 min","Puerros y patata. Pochar, cocer, triturar.")),
+    Sábado:day(m("Tostada con queso y miel","4 min","Pan blanco, Burgos y miel."),m("Melocotón pelado","1 min","Muy maduro. Sin piel."),m("Albóndigas de pavo con tomate","40 min","Pavo picado, huevo y pan rallado. Horno 20 min. Salsa de tomate pelado triturado. 10 min más."),m("Manzana asada","5 min","Pelada, micro con canela."),m("Tortilla de calabacín","15 min","Calabacín y zanahoria pochados. 2 huevos. Tapar, vuelta y dejar jugosa.")),
+    Domingo:day(m("Huevo revuelto con pavo","8 min","1 huevo y 1 clara con pavo picado. Aceite suave. Jugoso."),m("Yogur natural","1 min","Probióticos."),m("Paella de verduras con gambas","45 min","Calabacín, zanahoria, tomate, arroz y caldo. Gambas a los 10 min. Reposar 5 min."),m("Pera madura pelada","1 min","Sin piel."),m("Sopa de puerros con gallo","20 min","Caldo de pescado sin sal, puerro fino 10 min y gallo en trocitos 5 min.")),
+  },
+};
+
+const SHOPPING = {
+  1:[
+    {cat:"Frutería",ck:"emerald",items:["Puerros","Puerros cocidos en tarro","Patatas","Zanahorias","Manzanas y peras","Aguacates","Calabacín","Tomates maduros","Plátanos","Calabaza","Limones","Ajos","Perejil"]},
+    {cat:"Pescadería / Carnicería",ck:"blue",items:["Bonito del Norte","Bonito fresco","Pavo picado","Merluza","Bacalao fresco","Raya","Gallo","Pollo","Gambas peladas","Pavo bajo en sal"]},
+    {cat:"Lácteos / Huevos",ck:"amber",items:["Huevos","Yogures naturales","Queso Burgos","Queso fresco"]},
+    {cat:"Despensa",ck:"orange",items:["Aceite de oliva virgen extra","Arroz","Fideos finos","Harina","Pimiento choricero","Miel","Canela","Pan blanco"]},
+  ],
+  2:[
+    {cat:"Frutería",ck:"emerald",items:["Puerros","Puerros cocidos en tarro","Patatas","Zanahorias","Peras","Mandarinas","Manzanas","Melocotones","Tomates maduros","Calabacín","Calabaza","Espárragos trigueros","Plátanos","Aguacates","Ajos","Perejil"]},
+    {cat:"Pescadería / Carnicería",ck:"blue",items:["Bonito del Norte","Bonito fresco","Pavo picado","Merluza","Bacalao fresco","Lubina","Gallo","Raya","Gambas peladas","Pollo pechuga","Pavo bajo en sal"]},
+    {cat:"Lácteos / Huevos",ck:"amber",items:["Huevos","Yogures naturales","Queso Burgos","Queso fresco"]},
+    {cat:"Despensa",ck:"orange",items:["Aceite de oliva virgen extra","Arroz","Fideos finos","Harina","Pimiento choricero","Miel","Canela","Pan blanco"]},
+  ],
+  3:[
+    {cat:"Frutería",ck:"emerald",items:["Puerros","Patatas","Zanahorias","Calabaza","Manzanas","Peras","Melocotones","Plátanos","Espárragos","Tomates","Aguacates","Ajos","Perejil"]},
+    {cat:"Pescadería / Carnicería",ck:"blue",items:["Pavo para guisar","Pavo picado","Pollo","Bacalao fresco","Merluza","Bonito fresco","Almejas","Gambas","Pavo bajo en sal"]},
+    {cat:"Lácteos / Huevos",ck:"amber",items:["Huevos","Yogures naturales","Queso Burgos","Queso fresco"]},
+    {cat:"Despensa",ck:"orange",items:["Aceite de oliva virgen extra","Arroz","Fideos finos","Harina","Pimiento choricero","Miel","Canela","Pan blanco"]},
+  ],
+  4:[
+    {cat:"Frutería",ck:"emerald",items:["Puerros","Patatas","Boniatos","Zanahorias","Manzanas","Peras","Calabacín","Calabaza","Plátanos","Aguacates","Cebollas","Tomates maduros","Espárragos trigueros","Ajos"]},
+    {cat:"Pescadería / Carnicería",ck:"blue",items:["Bonito fresco","Pavo picado","Merluza","Bacalao fresco","Pollo","Gallo","Raya","Gambas peladas","Pavo bajo en sal"]},
+    {cat:"Lácteos / Huevos",ck:"amber",items:["Huevos","Yogures naturales","Queso Burgos","Queso fresco"]},
+    {cat:"Despensa",ck:"orange",items:["Aceite de oliva virgen extra","Arroz","Fideos finos","Pimiento choricero","Miel","Canela","Pan blanco"]},
+  ],
+};
+
+const FOOD_SEARCH = [
+  {terms:["tomate","tomates"],name:"Tomate",status:"care",answer:"Mejor pelado y sin semillas. En ensalada, poca cantidad y bien aliñado con aceite de oliva."},
+  {terms:["aguacate","aguacates"],name:"Aguacate",status:"yes",answer:"Sí. Maduro, chafado, con pan blanco o en ensalada adaptada."},
+  {terms:["aceite","aceite de oliva","oliva"],name:"Aceite de oliva",status:"yes",answer:"Sí. Es la grasa principal recomendada. Mejor aceite de oliva virgen extra."},
+  {terms:["salmon","salmón"],name:"Salmón",status:"care",answer:"Puede ser sano, pero en la app lo cambiamos por bonito fresco, merluza, raya, bacalao o lubina."},
+  {terms:["merluza"],name:"Merluza",status:"yes",answer:"Sí. Muy buena opción, suave y fácil de digerir."},
+  {terms:["bacalao"],name:"Bacalao fresco",status:"yes",answer:"Sí si es fresco o bien desalado. Evitar bacalao salado por la sal."},
+  {terms:["bonito","bonito del norte","atun","atún"],name:"Bonito / atún",status:"care",answer:"Sí, mejor de tarro de cristal y bien escurrido. Vigilar que no sea muy salado."},
+  {terms:["anchoa","anchoas"],name:"Anchoas",status:"care",answer:"Con cuidado: suelen llevar muchísima sal. Mejor muy poca cantidad o evitarlas."},
+  {terms:["sardina","sardinas","caballa","verdel","chicharro"],name:"Pescado azul",status:"yes",answer:"Sí si es fresco y cocinado suave. Evitando fritos y exceso de sal."},
+  {terms:["lubina","dorada","rape","gallo","lenguado","rodaballo"],name:"Pescado blanco fresco",status:"yes",answer:"Sí. Muy buena opción: horno, plancha suave, salsa verde ligera o cocido con patata."},
+  {terms:["gamba","gambas","langostino","langostinos"],name:"Gambas / langostinos",status:"care",answer:"Sí, en poca cantidad y mejor cocidos o salteados suave. Evitar salsas saladas o picantes."},
+  {terms:["almeja","almejas"],name:"Almejas",status:"care",answer:"Sí, en poca cantidad y bien cocinadas. Ojo con la sal si vienen en conserva."},
+  {terms:["raya"],name:"Raya",status:"yes",answer:"Sí. Muy buena con patata cocida, huevo cocido y aceite de oliva."},
+  {terms:["pollo"],name:"Pollo",status:"yes",answer:"Sí. Sin piel, guisado suave, al horno o hervido."},
+  {terms:["pavo"],name:"Pavo",status:"yes",answer:"Sí. Mejor pavo fresco o picado. Si es en lonchas, que sea bajo en sal y poca cantidad."},
+  {terms:["ternera","carne roja"],name:"Ternera / carne roja",status:"care",answer:"Mejor ocasional y muy magra. Si se hace, guiso suave con zanahoria y patata, poca cantidad."},
+  {terms:["jamon","jamón","jamon serrano","jamón serrano"],name:"Jamón serrano",status:"no",answer:"Mejor evitarlo o dejarlo para algo muy puntual por la sal."},
+  {terms:["chorizo","morcilla","embutido","embutidos","salchichon","salchichón","fuet"],name:"Embutidos grasos",status:"no",answer:"No recomendados: mucha sal y grasa. Mal para las arterias."},
+  {terms:["mortadela","chopped","salami","bacon","panceta","beicon","salchicha"],name:"Fiambres procesados",status:"no",answer:"No recomendados. Suelen llevar mucha sal, grasa y aditivos."},
+  {terms:["huevo","huevos"],name:"Huevo",status:"yes",answer:"Sí. Mejor bien cocido, pasado por agua o revuelto suave."},
+  {terms:["queso fresco","burgos","queso burgos"],name:"Queso fresco",status:"care",answer:"Sí, si es bajo en sal o tipo Burgos suave. Evitar quesos curados."},
+  {terms:["queso curado","queso fuerte"],name:"Queso curado",status:"no",answer:"Mejor evitarlo por la sal y la grasa."},
+  {terms:["yogur","yogurt"],name:"Yogur natural",status:"yes",answer:"Sí. Natural, sin azúcar y mejor cremoso."},
+  {terms:["leche"],name:"Leche",status:"care",answer:"Depende de la tolerancia. Si da gases o diarrea, mejor sin lactosa."},
+  {terms:["manzana","manzanas"],name:"Manzana",status:"care",answer:"Sí, pero pelada y mejor asada o en compota. Evitar con piel."},
+  {terms:["pera","peras"],name:"Pera",status:"care",answer:"Sí, madura, pelada y mejor cocida o en compota."},
+  {terms:["platano","plátano","banana"],name:"Plátano",status:"yes",answer:"Sí. Mejor maduro, con puntitos."},
+  {terms:["melocoton","melocotón"],name:"Melocotón",status:"care",answer:"Sí si está muy maduro y pelado."},
+  {terms:["mandarina","mandarinas","naranja","naranjas"],name:"Cítricos",status:"care",answer:"Sí si le sientan bien. Bien pelados y evitar si dan acidez."},
+  {terms:["calabaza"],name:"Calabaza",status:"yes",answer:"Sí. En crema o puré, muy buena opción."},
+  {terms:["calabacin","calabacín"],name:"Calabacín",status:"yes",answer:"Sí. Pelado, cocido o en crema."},
+  {terms:["zanahoria","zanahorias"],name:"Zanahoria",status:"yes",answer:"Sí. Cocida, en puré o muy blandita."},
+  {terms:["patata","patatas"],name:"Patata",status:"yes",answer:"Sí. Cocida, en puré o al horno, sin piel."},
+  {terms:["boniato","boniatos","batata"],name:"Boniato",status:"yes",answer:"Sí. Cocido o al horno, sin piel."},
+  {terms:["puerro","puerros"],name:"Puerro",status:"care",answer:"Sí, pero muy pochado o cocido y mejor triturado. No crudo."},
+  {terms:["cebolla","cebolleta"],name:"Cebolla / cebolleta",status:"care",answer:"Cruda puede dar gases. Mejor pochada y suave."},
+  {terms:["ajo","ajos"],name:"Ajo",status:"care",answer:"Solo pochado suave para dar sabor. Crudo, no."},
+  {terms:["brocoli","brócoli","coliflor","col","repollo","lombarda"],name:"Crucíferas",status:"no",answer:"No recomendadas porque producen gases y pueden apretar el diafragma."},
+  {terms:["lechuga","ensalada","verdura cruda"],name:"Ensalada",status:"care",answer:"Sí, adaptada: poca lechuga tierna, tomate pelado, bonito escurrido, huevo cocido y aceite."},
+  {terms:["lentejas","garbanzos","alubias","judias","judías","legumbres"],name:"Legumbres",status:"care",answer:"Pueden dar gases. Mejor muy cocidas, poca cantidad, sin chorizo ni morcilla."},
+  {terms:["pan integral","integral"],name:"Pan integral",status:"no",answer:"No. Mejor pan blanco tostado."},
+  {terms:["pan","pan blanco"],name:"Pan blanco",status:"yes",answer:"Sí. Mejor tostado y en cantidad moderada."},
+  {terms:["arroz"],name:"Arroz",status:"yes",answer:"Sí. Bien cocido, mejor suave o caldoso."},
+  {terms:["fideos","pasta","macarrones","espaguetis"],name:"Pasta / fideos",status:"care",answer:"Sí en poca cantidad. Mejor fideos finos en sopa o pasta muy cocida con salsa suave."},
+  {terms:["frito","fritos","croquetas"],name:"Fritos",status:"no",answer:"No recomendados. Mejor horno, guiso suave, vapor o plancha suave."},
+  {terms:["alcohol","cerveza","vino"],name:"Alcohol",status:"no",answer:"No recomendado."},
+  {terms:["coca cola","refresco","refrescos","gas","bebida con gas"],name:"Bebidas con gas",status:"no",answer:"No. Producen gases y pueden empeorar la respiración."},
+  {terms:["azucar","azúcar","bolleria","bollería","dulces"],name:"Azúcar y bollería",status:"no",answer:"Mejor evitarlo."},
+];
+
+const ALLOWED = [
+  {cat:"Del mar",items:[{n:"Bonito del Norte escurrido",tags:["heart","lungs"]},{n:"Bonito fresco",tags:["heart","lungs"]},{n:"Bacalao fresco",tags:["colon","heart"]},{n:"Merluza, gallo y raya",tags:["colon"]},{n:"Lubina, dorada y rape",tags:["heart","lungs"]},{n:"Gambas y almejas en poca cantidad",tags:["heart"]}]},
+  {cat:"De casa",items:[{n:"Pollo sin piel",tags:["colon"]},{n:"Pavo fresco o picado",tags:["colon"]},{n:"Huevos cocidos o tortilla jugosa",tags:["lungs","colon"]},{n:"Patata y boniato sin piel",tags:["colon"]},{n:"Arroz caldoso o blanco",tags:["colon"]},{n:"Pan blanco tostado",tags:["colon"]}]},
+  {cat:"Huerta suave",items:[{n:"Puerros cocidos o muy pochados",tags:["colon","heart"]},{n:"Calabacín y calabaza",tags:["colon"]},{n:"Zanahoria cocida",tags:["colon","heart"]},{n:"Tomate pelado sin semillas",tags:["heart","colon"]},{n:"Cebolla y ajo pochados",tags:["colon"]}]},
+  {cat:"Ensaladas adaptadas",items:[{n:"Tomate pelado con bonito",tags:["heart","colon"]},{n:"Patata cocida con huevo y aceite",tags:["colon"]},{n:"Lechuga tierna en poca cantidad",tags:["colon"]},{n:"Aguacate maduro",tags:["heart","lungs"]}]},
+  {cat:"Grasas buenas",items:[{n:"Aceite de oliva virgen extra",tags:["heart","lungs"]},{n:"Aguacate maduro chafado",tags:["heart","lungs"]},{n:"Grasa buena del pescado",tags:["heart","lungs"]}]},
+  {cat:"Fruta suave",items:[{n:"Manzana o pera pelada cocida",tags:["colon"]},{n:"Plátano maduro",tags:["heart","colon"]},{n:"Compota sin piel",tags:["colon"]},{n:"Mandarina bien pelada",tags:["colon"]},{n:"Melocotón maduro pelado",tags:["colon"]}]},
+];
+
+const PROHIBITED = [
+  {name:"Embutidos grasos: chorizo, morcilla, salchichón, fuet",reason:"Mucha sal y grasa. Mal para las arterias.",tags:["heart"]},
+  {name:"Fiambres procesados: mortadela, chopped, salami, bacon",reason:"Suelen llevar mucha sal, grasa y aditivos.",tags:["heart","colon"]},
+  {name:"Fritos en aceite reutilizado",reason:"Pesados de digerir y con grasa mala.",tags:["heart","colon"]},
+  {name:"Crucíferas: brócoli, coliflor, col",reason:"Producen muchos gases.",tags:["lungs","colon"]},
+  {name:"Cebolla o ajo crudo",reason:"Puede dar gases e irritar. Solo pochado suave.",tags:["lungs","colon"]},
+  {name:"Legumbres enteras con piel",reason:"Pueden fermentar y dar hinchazón.",tags:["lungs","colon"]},
+  {name:"Bebidas con gas y alcohol",reason:"El gas hincha; el alcohol no conviene.",tags:["heart","lungs","colon"]},
+  {name:"Azúcar y bollería industrial",reason:"No ayuda al corazón y puede sentar pesado.",tags:["heart","colon"]},
+  {name:"Pan integral",reason:"Tiene fibra dura. Mejor pan blanco tostado.",tags:["colon"]},
+  {name:"Fruta con piel o cruda dura",reason:"La piel puede irritar y cuesta digerir.",tags:["colon"]},
+  {name:"Ensaladas crudas grandes",reason:"Mucha lechuga o pieles pueden sentar pesado.",tags:["colon"]},
+  {name:"Frutos secos enteros",reason:"Son duros y pueden sentar pesados.",tags:["colon"]},
+  {name:"Caldos de bote",reason:"Suelen llevar demasiada sal.",tags:["heart"]},
+  {name:"Quesos curados o salados",reason:"Mucha sal y grasa.",tags:["heart"]},
+  {name:"Picantes",reason:"Pueden irritar el estómago o el intestino.",tags:["colon"]},
+];
+
+const RECOMMENDATIONS = [
+  {key:"portion",t:"Raciones pequeñas",d:"5 comidas al día, poca cantidad. Que el estómago no apriete al pulmón."},
+  {key:"gas",t:"Cero gases",d:"Nada de col, brócoli, coliflor, legumbre con piel, cebolla cruda ni burbujas."},
+  {key:"oil",t:"Aceite de oliva",d:"La grasa buena. Generoso en cada plato. Protege arterias y produce menos CO2."},
+  {key:"texture",t:"Textura suave",d:"Todo pochado, triturado o al horno. Sin pieles, sin semillas, sin crudos."},
+  {key:"water",t:"Agua fuera de comidas",d:"Sorbitos entre comidas, nunca durante. Máximo 1,5-1,8 litros al día."},
+  {key:"posture",t:"Sentarse bien recto",d:"Descansar 30 min antes de comer. Sentado a 90°, nunca hundido."},
+];
+
+// ── HELPERS ───────────────────────────────────────────────────────────────
+const tagStyles = {
+  heart:{bg:"#fee2e2",color:"#dc2626",label:"♥ Corazón"},
+  lungs:{bg:"#ccfbf1",color:"#0f766e",label:"🫁 Pulmón"},
+  colon:{bg:"#f3e8ff",color:"#7e22ce",label:"🔮 Intestino"},
+};
+
+function TagBadge({tag}){
+  const s=tagStyles[tag];
+  return <span style={{background:s.bg,color:s.color,borderRadius:6,padding:"2px 7px",fontSize:"0.72rem",fontWeight:800,whiteSpace:"nowrap"}}>{s.label}</span>;
+}
+
+function RecipeSteps({text}){
+  const steps=text.split(/(?<=\.)\s+/).map(s=>s.trim()).filter(Boolean);
+  return(
+    <ol style={{margin:"10px 0 0",padding:0,listStyle:"none",display:"grid",gap:6}}>
+      {steps.map((s,i)=>(
+        <li key={i} style={{position:"relative",padding:"9px 10px 9px 36px",borderRadius:8,background:"white",color:"#44403c",fontWeight:700,fontSize:"0.95rem"}}>
+          <span style={{position:"absolute",left:8,top:9,width:20,height:20,borderRadius:"50%",background:"#0369a1",color:"white",display:"grid",placeItems:"center",fontSize:"0.72rem",fontWeight:900}}>{i+1}</span>
+          {s}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function MealCard({id,meal,meta,openRecipe,swapOpen,onToggleRecipe,onToggleSwap,onSelectAlt}){
+  const alts=ALTS[meta.key]??[];
+  const ts=toneStyles[meta.tone];
+  return(
+    <div style={{borderBottom:"2px solid #f5f5f4"}}>
+      <div style={{display:"flex",alignItems:"flex-start",gap:12,padding:"16px 14px"}}>
+        <div style={{width:48,height:48,borderRadius:10,background:ts.bg,color:ts.color,display:"grid",placeItems:"center",fontSize:"1.4rem",flexShrink:0}}>{meta.emoji}</div>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
+            <p style={{margin:0,color:"#78716c",fontSize:"0.82rem",fontWeight:900,textTransform:"uppercase"}}>{meta.label}</p>
+            <button onClick={onToggleSwap} style={{display:"inline-flex",alignItems:"center",gap:4,border:0,borderRadius:8,padding:"6px 10px",background:swapOpen?"#0369a1":"#e0f2fe",color:swapOpen?"white":"#075985",fontWeight:900,fontSize:"0.78rem"}}>
+              🔄 Cambiar
+            </button>
+          </div>
+          <h4 style={{margin:"8px 0 10px",color:"#1c1917",fontSize:"1.08rem",lineHeight:1.15,fontWeight:950}}>{meal.dish}</h4>
+          <button onClick={onToggleRecipe} style={{display:"flex",alignItems:"center",justifyContent:"center",gap:6,width:"100%",minHeight:50,border:"2px solid",borderColor:openRecipe?"#292524":"#fcd34d",borderRadius:8,background:openRecipe?"#292524":"#fef3c7",color:openRecipe?"white":"#78350f",fontWeight:950}}>
+            👨‍🍳 {openRecipe?"Cerrar receta":"Cómo cocinarlo"}
+          </button>
+          {openRecipe&&(
+            <div style={{marginTop:10,padding:12,border:"2px solid #e7e5e4",borderRadius:8,background:"#fafaf9"}}>
+              <strong style={{display:"flex",alignItems:"center",gap:6,color:"#92400e"}}>⏱️ {meal.time}</strong>
+              <RecipeSteps text={meal.prep}/>
+            </div>
+          )}
+        </div>
+      </div>
+      {swapOpen&&(
+        <div style={{padding:"10px 14px 14px",borderTop:"2px solid #bae6fd",background:"#f0f9ff",display:"grid",gap:8}}>
+          <p style={{margin:0,color:"#075985",fontSize:"0.78rem",fontWeight:900,textTransform:"uppercase"}}>🔄 Elige otro</p>
+          {alts.map((alt,i)=>(
+            <button key={i} onClick={()=>onSelectAlt(alt)} style={{display:"grid",gap:3,width:"100%",border:"2px solid #bae6fd",borderRadius:8,padding:10,background:"white",color:"#075985",textAlign:"left"}}>
+              <strong style={{fontSize:"0.98rem"}}>{alt.dish}</strong>
+              <span style={{fontSize:"0.82rem",color:"#94a3b8"}}>{alt.time}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── APP ───────────────────────────────────────────────────────────────────
+function App(){
+  const [tab,setTab]=useState("inicio");
+  const [week,setWeek]=useState(1);
+  const [openedFood,setOpenedFood]=useState(null);
+  const [openedRecipe,setOpenedRecipe]=useState(null);
+  const [swapOpen,setSwapOpen]=useState(null);
+  const [shoppingMode,setShoppingMode]=useState("casa");
+  const [pantryChecks,setPantryChecks]=useState({});
+  const [storeChecks,setStoreChecks]=useState({});
+  const [swaps,setSwaps]=useState({});
+  const [homeRecipe,setHomeRecipe]=useState(null);
+  const [foodQuery,setFoodQuery]=useState("");
+  const [chatInput,setChatInput]=useState("");
+  const txoLoading=false;
+  const [chatMessages,setChatMessages]=useState([
+    {id:"txo-welcome",role:"txo",text:"Soy TXO. Habla conmigo tocando el micrófono, o escríbeme. Pregúntame por comidas, cenas o alimentos."}
+  ]);
+  const [isListening,setIsListening]=useState(false);
+  const chatEndRef=useRef(null);
+  const recognitionRef=useRef(null);
+  const transcriptRef=useRef("");
+  const voicesRef=useRef([]);
+
+  const today=useMemo(()=>todayName(),[]);
+  const todayMeals=MENU[week][today];
+
+  useEffect(()=>{chatEndRef.current?.scrollIntoView({behavior:"smooth"});},[chatMessages]);
+
+  useEffect(()=>{
+    if(!("speechSynthesis" in window))return;
+    const load=()=>{voicesRef.current=window.speechSynthesis.getVoices();};
+    load();
+    window.speechSynthesis.onvoiceschanged=load;
+    return()=>{window.speechSynthesis.onvoiceschanged=null;};
+  },[]);
+
+  const speak=(text)=>{
+    if(!("speechSynthesis" in window))return;
+    window.speechSynthesis.cancel();
+    const voices=voicesRef.current.length?voicesRef.current:window.speechSynthesis.getVoices();
+    const esVoices=voices.filter(v=>v.lang.startsWith("es"));
+    const utter=new SpeechSynthesisUtterance(text);
+    utter.lang="es-ES";
+    utter.rate=0.9;
+    utter.pitch=0.7;
+    if(esVoices.length)utter.voice=esVoices[0];
+    window.speechSynthesis.speak(utter);
+  };
+
+  const nrm=(s)=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
+
+  const buildReply=(raw)=>{
+    const msg=nrm(raw);
+    const found=FOOD_SEARCH.filter(item=>item.terms.some(t=>msg.includes(nrm(t))));
+    const unique=Array.from(new Map(found.map(f=>[f.name,f])).values());
+
+    if(msg.includes("cena")||msg.includes("cenar")){
+      const dish=todayMeals.cena.dish;
+      if(unique.length){const f=unique[0];return`Para cenar, hoy tienes "${dish}". Sobre ${f.name}: ${f.answer}`;}
+      return`Para cenar hoy tienes "${dish}".`;
+    }
+    if(msg.includes("comida")||msg.includes("comer")){
+      const dish=todayMeals.comida.dish;
+      if(unique.length){const f=unique[0];return`Para la comida, hoy tienes "${dish}". Sobre ${f.name}: ${f.answer}`;}
+      return`Para la comida de hoy tienes "${dish}".`;
+    }
+    if(msg.includes("desayuno")||msg.includes("desayunar"))return`Para desayuno hoy tienes "${todayMeals.desayuno.dish}".`;
+    if(msg.includes("almuerzo")||msg.includes("almorzar"))return`Para almuerzo hoy tienes "${todayMeals.almuerzo.dish}".`;
+    if(msg.includes("merienda")||msg.includes("merendar"))return`Para merienda hoy tienes "${todayMeals.merienda.dish}".`;
+    if(msg.includes("menu")||msg.includes("menú")||msg.includes("hoy")){
+      return`Hoy, ${today}: desayuno "${todayMeals.desayuno.dish}", almuerzo "${todayMeals.almuerzo.dish}", comida "${todayMeals.comida.dish}", merienda "${todayMeals.merienda.dish}" y cena "${todayMeals.cena.dish}".`;
+    }
+    if(msg.includes("agua")||msg.includes("beber")){
+      return"Nunca beber durante las comidas. Sorbitos 30-60 minutos después. Máximo un litro y medio al día.";
+    }
+    if(msg.includes("sal")||msg.includes("salado")){
+      return"Con poca sal siempre. Para dar sabor: aceite de oliva, limón o pimiento choricero. Nada de caldos de bote ni embutidos.";
+    }
+    if(msg.includes("postura")||msg.includes("sentado")||msg.includes("recto")){
+      return"Descansar 30 minutos antes de comer. Sentado bien recto, a 90 grados. Nunca hundido en el sillón.";
+    }
+    if(unique.length===1){
+      const f=unique[0];
+      const pre=f.status==="yes"?"Sí.":f.status==="no"?"No.":"Con cuidado.";
+      return`${pre} ${f.answer}`;
+    }
+    if(unique.length>1){
+      const yes=unique.filter(f=>f.status==="yes").map(f=>f.name);
+      const care=unique.filter(f=>f.status==="care").map(f=>f.name);
+      const no=unique.filter(f=>f.status==="no").map(f=>f.name);
+      const lines=[];
+      if(yes.length)lines.push(`Sí puede: ${yes.join(", ")}.`);
+      if(care.length)lines.push(`Con cuidado: ${care.join(", ")}.`);
+      if(no.length)lines.push(`Mejor no: ${no.join(", ")}.`);
+      return lines.join(" ");
+    }
+    return`No lo tengo claro. Puedes preguntarme así: "¿Puedo comer chorizo?" o "¿Qué ceno hoy?"`;
+  };
+
+  const sendToTxo=(raw,speakReply=false)=>{
+    const text=raw.trim();
+    if(!text||txoLoading)return;
+    const reply=buildReply(text);
+    setChatMessages(prev=>[...prev,
+      {id:`u-${Date.now()}`,role:"user",text},
+      {id:`t-${Date.now()}`,role:"txo",text:reply}
+    ]);
+    if(speakReply)speak(reply);
+  };
+
+  const startVoice=()=>{
+    window.speechSynthesis?.cancel();
+    const SpeechRecognitionCtor=window.SpeechRecognition??window.webkitSpeechRecognition;
+    if(!SpeechRecognitionCtor){
+      setChatMessages(prev=>[...prev,{id:`t-${Date.now()}`,role:"txo",text:"Tu navegador no soporta el micrófono. Puedes escribir directamente."}]);
+      return;
+    }
+    if(recognitionRef.current){
+      recognitionRef.current.stop();
+      recognitionRef.current=null;
+      setIsListening(false);
+      return;
+    }
+    const rec=new SpeechRecognitionCtor();
+    rec.lang="es-ES";
+    rec.continuous=false;
+    rec.interimResults=true;
+    transcriptRef.current="";
+    recognitionRef.current=rec;
+    rec.onstart=()=>setIsListening(true);
+    rec.onresult=(e)=>{
+      let final="",interim="";
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const t=e.results[i]?.[0]?.transcript?.trim()??"";
+        if(e.results[i].isFinal)final+=" "+t;
+        else interim=t;
+      }
+      const mixed=(final+" "+interim).trim();
+      if(mixed)transcriptRef.current=mixed;
+    };
+    rec.onerror=(e)=>{
+      setIsListening(false);
+      recognitionRef.current=null;
+      if(e.error==="aborted")return;
+      if(e.error==="not-allowed"){
+        setChatMessages(prev=>[...prev,{id:`t-${Date.now()}`,role:"txo",text:"No tengo permiso de micrófono. Actívalo en el navegador y vuelve a intentarlo."}]);
+        return;
+      }
+      setChatMessages(prev=>[...prev,{id:`t-${Date.now()}`,role:"txo",text:"No te he oído bien. Toca de nuevo el micrófono."}]);
+    };
+    rec.onend=()=>{
+      const t=transcriptRef.current.trim();
+      transcriptRef.current="";
+      setIsListening(false);
+      recognitionRef.current=null;
+      if(t)sendToTxo(t,true);
+    };
+    try{rec.start();}catch{
+      setIsListening(false);
+      recognitionRef.current=null;
+    }
+  };
+
+  const toggleWeek=(w)=>{setWeek(w);setPantryChecks({});setStoreChecks({});setOpenedRecipe(null);setSwapOpen(null);};
+  const getMeal=(dayName,key,id)=>swaps[id]??MENU[week][dayName][key];
+  const foodResult=useMemo(()=>{
+    const q=foodQuery.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    if(!q)return null;
+    return FOOD_SEARCH.find(item=>item.terms.some(t=>{const ct=t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");return ct.includes(q)||q.includes(ct);}))
+      ??{name:foodQuery.trim(),status:"care",answer:"No lo tengo claro en la lista. Mejor revisarlo antes."};
+  },[foodQuery]);
+
+  return(
+    <div style={{minHeight:"100vh",background:"#f0f5fa",paddingBottom:120,fontFamily:"Inter,ui-sans-serif,system-ui,-apple-system,sans-serif",color:"#1c1917"}}>
+      {/* HEADER */}
+      <header style={{position:"sticky",top:0,zIndex:30,display:"flex",alignItems:"center",gap:12,padding:"14px 16px",background:"linear-gradient(135deg,#0c2340,#1a4a7a 60%,#1e6a8a)",color:"white",boxShadow:"0 8px 24px rgba(15,23,42,0.18)"}}>
+        <div style={{width:46,height:46,borderRadius:12,background:"#fbbf24",color:"#0c2340",display:"grid",placeItems:"center",fontSize:"1.5rem"}}>⚓</div>
+        <div>
+          <h1 style={{margin:0,fontSize:"1.7rem",fontWeight:950,lineHeight:1,textTransform:"uppercase"}}>Paco Gourmet</h1>
+          <p style={{margin:"4px 0 0",color:"#d8eefc",fontSize:"0.95rem",fontWeight:800}}>Sabor de casa · 4 semanas</p>
+        </div>
+      </header>
+
+      <main style={{width:"min(100%,520px)",margin:"0 auto",padding:"14px 10px"}}>
+
+        {/* INICIO */}
+        {tab==="inicio"&&(
+          <div style={{display:"grid",gap:14}}>
+            <div style={{padding:22,background:"linear-gradient(135deg,rgba(12,35,64,0.98),rgba(26,90,138,0.94))",borderRadius:10,color:"white"}}>
+              <h2 style={{margin:0,fontSize:"2.1rem",fontWeight:950}}>Hola, Paco</h2>
+              <p style={{margin:"8px 0 0",color:"#d8eefc",fontSize:"1.18rem",fontWeight:750}}>Estas son las comidas de hoy. Sin líos.</p>
+            </div>
+            <div style={{borderRadius:10,overflow:"hidden",border:"2px solid #fcd34d",background:"white"}}>
+              <div style={{display:"flex",alignItems:"center",gap:10,padding:"13px 16px",background:"linear-gradient(135deg,#b45309,#f59e0b)",color:"white"}}>
+                <span style={{fontSize:"1.2rem"}}>📅</span>
+                <h3 style={{margin:0,fontSize:"1.12rem",fontWeight:950,textTransform:"uppercase"}}>Hoy es {today}</h3>
+              </div>
+              <div style={{display:"grid",gap:12,padding:14}}>
+                {MEAL_KEYS.map((key,i)=>{
+                  const ml=mealLabels[i];
+                  const ts=toneStyles[ml.tone];
+                  return(
+                    <article key={key} style={{display:"flex",alignItems:"flex-start",gap:12,padding:14,background:"#fafaf9",border:"1px solid #e7e5e4",borderRadius:8,minHeight:110}}>
+                      <div style={{width:42,height:42,borderRadius:8,background:ts.bg,color:ts.color,display:"grid",placeItems:"center",fontSize:"1.3rem",flexShrink:0}}>{ml.emoji}</div>
+                      <div style={{flex:1}}>
+                        <p style={{margin:0,color:"#78716c",fontSize:"0.8rem",fontWeight:900,textTransform:"uppercase"}}>{ml.label}</p>
+                        <strong style={{display:"block",marginTop:3,color:"#292524",fontSize:"1.1rem",lineHeight:1.2}}>{todayMeals[key].dish}</strong>
+                        <button onClick={()=>setHomeRecipe(prev=>prev===key?null:key)} style={{width:"100%",minHeight:46,marginTop:8,border:"2px solid #f59e0b",borderRadius:8,color:"#78350f",background:"#fffbeb",fontWeight:950}}>
+                          {homeRecipe===key?"Cerrar receta":"Ver receta"}
+                        </button>
+                        {homeRecipe===key&&(
+                          <div style={{marginTop:8,padding:10,borderRadius:8,border:"2px solid #e7e5e4",background:"white"}}>
+                            <b style={{color:"#92400e"}}>{todayMeals[key].time}</b>
+                            <RecipeSteps text={todayMeals[key].prep}/>
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+              <button onClick={()=>setTab("menu")} style={{width:"calc(100% - 28px)",margin:"0 14px 14px",border:0,borderRadius:8,minHeight:54,color:"white",background:"#0369a1",fontSize:"1rem",fontWeight:950,textTransform:"uppercase"}}>Ver toda la semana</button>
+            </div>
+            <div style={{display:"flex",gap:14,padding:16,borderRadius:10,border:"2px solid #bae6fd",background:"#e8f4fd",color:"#075985"}}>
+              <span style={{fontSize:"1.8rem"}}>💧</span>
+              <div>
+                <h3 style={{margin:0,textTransform:"uppercase",fontWeight:950}}>Agua: las reglas</h3>
+                <p style={{margin:"6px 0 0",fontWeight:700}}>Nunca beber durante las comidas. Sorbitos 30-60 min después de comer. Máximo <strong>1,5-1,8 litros/día</strong>.</p>
+                <small style={{display:"block",marginTop:6}}>Sed: chicle sin azúcar, enjuagar boca con agua fría o trocito de hielo.</small>
+              </div>
+            </div>
+            <h3 style={{margin:"4px 0 -4px 2px",color:"#57534e",fontSize:"0.85rem",fontWeight:950,textTransform:"uppercase"}}>Consejos clave</h3>
+            {RECOMMENDATIONS.map(r=>(
+              <article key={r.key} style={{display:"flex",alignItems:"center",gap:12,padding:14,background:"white",border:"1px solid #e7e5e4",borderRadius:8,boxShadow:"0 2px 10px rgba(15,23,42,0.04)"}}>
+                <span style={{fontSize:"1.4rem"}}>✅</span>
+                <div><h4 style={{margin:0,fontSize:"1rem",fontWeight:950}}>{r.t}</h4><p style={{margin:"4px 0 0",color:"#57534e"}}>{r.d}</p></div>
+              </article>
+            ))}
+          </div>
+        )}
+
+        {/* ALIMENTOS */}
+        {tab==="alimentos"&&(
+          <div style={{display:"grid",gap:14}}>
+            <div style={{display:"grid",gap:10,padding:16,border:"2px solid #bae6fd",borderRadius:10,background:"white"}}>
+              <label style={{color:"#075985",fontSize:"1.1rem",fontWeight:950}}>Buscar alimento</label>
+              <div style={{display:"flex",gap:8}}>
+                <input value={foodQuery} onChange={e=>setFoodQuery(e.target.value)} placeholder="Ej: tomate, salmón, arroz…"
+                  style={{flex:1,minHeight:54,border:"2px solid #cbd5e1",borderRadius:8,padding:"0 14px",fontSize:"1.08rem",fontWeight:800}}/>
+                {foodQuery&&<button onClick={()=>setFoodQuery("")} style={{border:0,borderRadius:8,padding:"0 14px",background:"#57534e",color:"white",fontWeight:950}}>Borrar</button>}
+              </div>
+              {foodResult?(
+                <div style={{padding:14,borderRadius:8,border:`2px solid ${statusColor[foodResult.status].border}`,background:statusColor[foodResult.status].bg,color:statusColor[foodResult.status].color}}>
+                  <strong style={{fontSize:"1.1rem"}}>{foodResult.status==="yes"?"✅ Sí":foodResult.status==="no"?"❌ No":"⚠️ Con cuidado"}: {foodResult.name}</strong>
+                  <p style={{margin:"6px 0 0",lineHeight:1.4,fontWeight:750}}>{foodResult.answer}</p>
+                </div>
+              ):(
+                <p style={{margin:0,color:"#57534e",fontWeight:750}}>Escribe un alimento y te digo si conviene o no.</p>
+              )}
+            </div>
+            <div style={{display:"flex",justifyContent:"space-around",padding:14,border:"2px solid #e7e5e4",borderRadius:10,background:"white"}}>
+              <span style={{color:"#dc2626",fontWeight:950,fontSize:"0.8rem"}}>♥ Corazón</span>
+              <span style={{color:"#0f766e",fontWeight:950,fontSize:"0.8rem"}}>🫁 Pulmón</span>
+              <span style={{color:"#7e22ce",fontWeight:950,fontSize:"0.8rem"}}>🔮 Intestino</span>
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:10,padding:"13px 16px",background:"linear-gradient(135deg,#065f46,#15803d)",borderRadius:10,color:"white"}}>
+              <span style={{fontSize:"1.2rem"}}>✅</span>
+              <h3 style={{margin:0,fontSize:"1.1rem",fontWeight:950,textTransform:"uppercase"}}>Lo que sí puede comer</h3>
+            </div>
+            {ALLOWED.map((cat,i)=>(
+              <div key={cat.cat} style={{borderRadius:10,overflow:"hidden",border:"2px solid #e7e5e4",background:"white"}}>
+                <button onClick={()=>setOpenedFood(prev=>prev===i?null:i)} style={{display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:16,border:0,background:"white",color:"#292524",textAlign:"left",fontWeight:950,fontSize:"1rem",textTransform:"uppercase"}}>
+                  {cat.cat} <span>{openedFood===i?"▲":"▼"}</span>
+                </button>
+                {openedFood===i&&(
+                  <div style={{display:"grid",gap:8,padding:10,borderTop:"2px solid #f5f5f4",background:"#f5faff"}}>
+                    {cat.items.map(item=>(
+                      <div key={item.n} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:12,background:"white",border:"1px solid #e7e5e4",borderRadius:8,fontWeight:800}}>
+                        <span>{item.n}</span>
+                        <div style={{display:"flex",gap:4}}>{item.tags.map(t=><TagBadge key={t} tag={t}/>)}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+            <div style={{padding:"13px 16px",background:"#dc2626",borderRadius:10,color:"white",display:"flex",alignItems:"center",gap:10}}>
+              <span style={{fontSize:"1.2rem"}}>❌</span>
+              <h3 style={{margin:0,fontSize:"1.1rem",fontWeight:950,textTransform:"uppercase"}}>Lo que no debe comer</h3>
+            </div>
+            <div style={{padding:"10px 16px",border:"2px solid #fecaca",borderRadius:10,background:"white"}}>
+              {PROHIBITED.map((item,i)=>(
+                <div key={item.name} style={{display:"flex",gap:10,padding:"13px 0",borderBottom:i<PROHIBITED.length-1?"1px solid #f5f5f4":"none",fontWeight:800}}>
+                  <span style={{color:"#ef4444",fontSize:"1.2rem",lineHeight:1,fontWeight:950}}>×</span>
+                  <div style={{flex:1}}>
+                    <div style={{display:"flex",justifyContent:"space-between",gap:10}}>
+                      <strong style={{fontSize:"0.98rem"}}>{item.name}</strong>
+                      <div style={{display:"flex",gap:4,flexShrink:0}}>{item.tags.map(t=><TagBadge key={t} tag={t}/>)}</div>
+                    </div>
+                    <p style={{margin:"4px 0 0",color:"#7f1d1d",fontSize:"0.9rem",lineHeight:1.35,fontWeight:750}}>{item.reason}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* COMPRA */}
+        {tab==="compra"&&(
+          <div style={{display:"grid",gap:14}}>
+            <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:2}}>
+              {[1,2,3,4].map(w=>(
+                <button key={w} onClick={()=>toggleWeek(w)} style={{flexShrink:0,minWidth:120,border:"2px solid",borderColor:week===w?"#075985":"#e7e5e4",borderRadius:8,minHeight:52,background:week===w?"#075985":"white",color:week===w?"white":"#78716c",fontWeight:950,textTransform:"uppercase"}}>Semana {w}</button>
+              ))}
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6,padding:6,border:"2px solid #e7e5e4",borderRadius:10,background:"white"}}>
+              {[["casa","🏠","Despensa","Lo que ya tengo"],["super","🛒","Al súper","Lo que falta"]].map(([mode,icon,label,sub])=>(
+                <button key={mode} onClick={()=>setShoppingMode(mode)} style={{display:"grid",placeItems:"center",gap:3,minHeight:88,border:0,borderRadius:8,background:shoppingMode===mode?"white":"#f5f5f4",color:shoppingMode===mode?"#0369a1":"#78716c",boxShadow:shoppingMode===mode?"0 2px 10px rgba(15,23,42,0.08)":"none",fontWeight:950}}>
+                  <span style={{fontSize:"1.5rem"}}>{icon}</span>
+                  <strong>{label}</strong>
+                  <small style={{fontSize:"0.72rem"}}>{sub}</small>
+                </button>
+              ))}
+            </div>
+            {SHOPPING[week].map((section,si)=>{
+              const sc=sectionHeaderColor[section.ck];
+              return(
+                <div key={section.cat} style={{borderRadius:10,overflow:"hidden",border:"2px solid #e7e5e4",background:"white"}}>
+                  <h3 style={{margin:0,padding:"12px 16px",fontSize:"0.9rem",fontWeight:950,textTransform:"uppercase",background:sc.bg,color:sc.color}}>{section.cat}</h3>
+                  {section.items.map((item,ii)=>{
+                    const k=`${week}-${si}-${ii}`;
+                    const checked=shoppingMode==="casa"?pantryChecks[k]:storeChecks[k];
+                    return(
+                      <button key={k} onClick={()=>shoppingMode==="casa"?setPantryChecks(p=>({...p,[k]:!p[k]})):setStoreChecks(p=>({...p,[k]:!p[k]}))}
+                        style={{display:"flex",alignItems:"center",gap:12,width:"100%",minHeight:58,padding:"10px 16px",border:0,borderTop:"1px solid #f5f5f4",background:checked?"#fafaf9":"white",color:checked?"#a8a29e":"#292524",textAlign:"left",fontWeight:800,textDecoration:checked?"line-through":"none"}}>
+                        <span style={{fontSize:"1.3rem",color:"#0369a1"}}>{checked?"☑️":"⬜"}</span>
+                        {item}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* MENÚ */}
+        {tab==="menu"&&(
+          <div style={{display:"grid",gap:14}}>
+            <div style={{display:"flex",gap:12,padding:16,borderRadius:10,background:"linear-gradient(135deg,#7a3a10,#c0622a)",color:"white"}}>
+              <span style={{fontSize:"1.6rem"}}>👨‍🍳</span>
+              <div>
+                <h3 style={{margin:0,textTransform:"uppercase"}}>Trucos de cocina</h3>
+                <p style={{margin:"4px 0 0",color:"#ffedd5"}}>Pimiento choricero y limón para sabor sin sal. Aceite generoso. Cenas ligeras. Toca Cambiar si no quiere un plato.</p>
+              </div>
+            </div>
+            <div style={{display:"flex",gap:10,padding:14,borderRadius:10,border:"2px solid #fbbf24",background:"#fffbeb",color:"#78350f"}}>
+              <span style={{fontSize:"1.3rem"}}>⚠️</span>
+              <div>
+                <strong>Descansar 30 min antes de comer. Sentado recto.</strong>
+                <p style={{margin:"4px 0 0"}}>No beber durante la comida. Esperar 30-60 min.</p>
+              </div>
+            </div>
+            <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:2}}>
+              {[1,2,3,4].map(w=>(
+                <button key={w} onClick={()=>setWeek(w)} style={{flexShrink:0,minWidth:120,border:"2px solid",borderColor:week===w?"#075985":"#e7e5e4",borderRadius:8,minHeight:52,background:week===w?"#075985":"white",color:week===w?"white":"#78716c",fontWeight:950,textTransform:"uppercase"}}>Semana {w}</button>
+              ))}
+            </div>
+            {DAYS.map(dayName=>{
+              const isToday=dayName===today;
+              return(
+                <div key={dayName} style={{borderRadius:10,overflow:"hidden",border:`2px solid ${isToday?"#f59e0b":"#e7e5e4"}`,background:"white",boxShadow:"0 4px 14px rgba(15,23,42,0.06)"}}>
+                  <header style={{display:"flex",alignItems:"center",gap:8,padding:"13px 16px",background:isToday?"linear-gradient(135deg,#b45309,#f59e0b)":"linear-gradient(135deg,#0c2340,#1a4a7a)",color:"white"}}>
+                    <span>📅</span>
+                    <h3 style={{margin:0,fontSize:"1.1rem",textTransform:"uppercase"}}>{dayName}</h3>
+                    {isToday&&<span style={{padding:"3px 7px",borderRadius:6,background:"white",color:"#92400e",fontSize:"0.68rem",fontWeight:950,textTransform:"uppercase"}}>Hoy</span>}
+                    <small style={{marginLeft:"auto",color:"#bfdbfe",fontWeight:950,textTransform:"uppercase"}}>Sem {week}</small>
+                  </header>
+                  {MEAL_KEYS.map((key,i)=>{
+                    const meta=mealLabels[i];
+                    const id=`${week}-${dayName}-${key}`;
+                    return(
+                      <MealCard key={id} id={id} meta={meta}
+                        meal={getMeal(dayName,key,id)}
+                        openRecipe={openedRecipe===id}
+                        swapOpen={swapOpen===id}
+                        onToggleRecipe={()=>{setOpenedRecipe(p=>p===id?null:id);setSwapOpen(null);}}
+                        onToggleSwap={()=>{setSwapOpen(p=>p===id?null:id);setOpenedRecipe(null);}}
+                        onSelectAlt={meal=>{setSwaps(p=>({...p,[id]:meal}));setSwapOpen(null);}}
+                      />
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* TXO */}
+        {tab==="txo"&&(
+          <div style={{display:"grid",gap:14}}>
+            <div style={{padding:16,border:"2px solid #bae6fd",borderRadius:10,background:"white"}}>
+              <h3 style={{margin:0,color:"#0c4a6e",fontSize:"1.4rem",fontWeight:950,textTransform:"uppercase"}}>TXO</h3>
+              <p style={{margin:"6px 0 0",color:"#334155",fontWeight:700}}>🎤 Toca el botón y habla. TXO te responde en voz. También puedes escribir.</p>
+            </div>
+            <button onClick={startVoice} disabled={txoLoading}
+              style={{display:"flex",alignItems:"center",justifyContent:"center",gap:10,minHeight:70,border:"2px solid",borderColor:isListening?"#b91c1c":"#0369a1",borderRadius:12,background:isListening?"#b91c1c":"#0369a1",color:"white",fontSize:"1.15rem",fontWeight:950,opacity:txoLoading?0.5:1}}>
+              {isListening?"🔴 Parar — estoy escuchando…":"🎤 Hablar con TXO"}
+            </button>
+            <div style={{maxHeight:380,overflowY:"auto",display:"grid",gap:10,padding:12,border:"2px solid #dbeafe",borderRadius:10,background:"#f8fbff"}}>
+              {chatMessages.map(msg=>(
+                <div key={msg.id} style={{display:"flex",justifyContent:msg.role==="user"?"flex-end":"flex-start"}}>
+                  <p style={{margin:0,maxWidth:"88%",padding:"11px 12px",borderRadius:8,lineHeight:1.35,fontWeight:760,background:msg.role==="user"?"#e2e8f0":"#dbeafe",color:msg.role==="user"?"#0f172a":"#0c4a6e"}}>{msg.text}</p>
+                </div>
+              ))}
+              {txoLoading&&(
+                <div style={{display:"flex",justifyContent:"flex-start"}}>
+                  <p style={{margin:0,padding:"11px 14px",borderRadius:8,background:"#dbeafe",color:"#0c4a6e",fontWeight:760}}>TXO está pensando…</p>
+                </div>
+              )}
+              <div ref={chatEndRef}/>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr auto",gap:8}}>
+              <input value={chatInput} onChange={e=>setChatInput(e.target.value)}
+                onKeyDown={e=>{if(e.key==="Enter"&&!txoLoading){sendToTxo(chatInput,false);setChatInput("");}}}
+                placeholder="O escribe aquí…"
+                disabled={txoLoading}
+                style={{minHeight:54,border:"2px solid #cbd5e1",borderRadius:8,padding:"0 14px",fontSize:"1.05rem",fontWeight:800,opacity:txoLoading?0.6:1}}/>
+              <button onClick={()=>{if(!txoLoading){sendToTxo(chatInput,false);setChatInput("");}}}
+                disabled={txoLoading}
+                style={{minHeight:54,border:0,borderRadius:8,padding:"0 18px",color:"white",background:txoLoading?"#94a3b8":"#0f766e",fontSize:"1rem",fontWeight:950}}>
+                {txoLoading?"⏳":"✉️"}
+              </button>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* FAB TXO */}
+      <button onClick={()=>setTab("txo")} style={{position:"fixed",right:14,bottom:126,zIndex:55,display:"inline-flex",alignItems:"center",gap:8,border:0,borderRadius:999,padding:"12px 16px",background:"#0284c7",color:"white",fontSize:"0.95rem",fontWeight:900,boxShadow:"0 10px 20px rgba(2,132,199,0.35)"}}>
+        💬 TXO
+      </button>
+
+      {/* NAV */}
+      <nav style={{position:"fixed",right:0,bottom:0,left:0,zIndex:50,display:"flex",justifyContent:"space-around",height:110,borderTop:"2px solid #e7e5e4",background:"white",boxShadow:"0 -10px 26px rgba(15,23,42,0.14)"}}>
+        {[["inicio","🏠","Hoy"],["alimentos","✅","Alimentos"],["compra","🛒","Compra"],["menu","🍽️","Menú"],["txo","💬","TXO"]].map(([t,icon,label])=>(
+          <button key={t} onClick={()=>setTab(t)} style={{display:"grid",flex:1,placeItems:"center",gap:2,border:0,background:"transparent",color:tab===t?"#0369a1":"#78716c",textTransform:"uppercase",fontSize:"0.82rem"}}>
+            <span style={{display:"grid",placeItems:"center",width:52,height:46,borderRadius:8,background:tab===t?"#e0f2fe":"transparent",fontSize:"1.5rem"}}>{icon}</span>
+            <strong>{label}</strong>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
