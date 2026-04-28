@@ -357,11 +357,13 @@ function App(){
     window.speechSynthesis.cancel();
     const voices=voicesRef.current.length?voicesRef.current:window.speechSynthesis.getVoices();
     const esVoices=voices.filter(v=>v.lang.startsWith("es"));
+    const maleHints=["jorge","diego","carlos","pablo","antonio","juan","miguel","david","male","hombre","google español"];
+    const maleVoice=esVoices.find(v=>maleHints.some(h=>v.name.toLowerCase().includes(h)));
     const utter=new SpeechSynthesisUtterance(text);
     utter.lang="es-ES";
-    utter.rate=0.9;
-    utter.pitch=0.7;
-    if(esVoices.length)utter.voice=esVoices[0];
+    utter.rate=0.88;
+    utter.pitch=0.5;
+    utter.voice=maleVoice??esVoices[0]??null;
     window.speechSynthesis.speak(utter);
   };
 
